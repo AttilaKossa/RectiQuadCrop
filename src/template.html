@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<!--{{license}}-->
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>RectiQuadCrop – manual perspective &amp; curvature correction</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="RectiQuadCrop: mark a distorted rectangle on a photo with 4 or 8 points and straighten it into a true rectangle. Runs entirely in your browser; nothing is uploaded.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2314161a'/%3E%3Cpath d='M7 9 25 5 27 26 4 22Z' fill='none' stroke='%2346c4a2' stroke-width='2.4' stroke-linejoin='round'/%3E%3Ccircle cx='7' cy='9' r='2.6' fill='%23ffe600'/%3E%3Ccircle cx='25' cy='5' r='2.6' fill='%23ffe600'/%3E%3Ccircle cx='27' cy='26' r='2.6' fill='%23ffe600'/%3E%3Ccircle cx='4' cy='22' r='2.6' fill='%23ffe600'/%3E%3C/svg%3E">
+<style>
+/*{{styles}}*/
+</style>
+</head>
+<body>
+
+<svg class="sprite" aria-hidden="true">
+  <symbol id="i-open" viewBox="0 0 24 24"><path d="M3 7v11a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-7L10 4H5a2 2 0 0 0-2 2z"/></symbol>
+  <symbol id="i-rotl" viewBox="0 0 24 24"><path d="M3 4v6h6"/><path d="M3.5 10A9 9 0 1 1 6 18.4"/></symbol>
+  <symbol id="i-rotr" viewBox="0 0 24 24"><path d="M21 4v6h-6"/><path d="M20.5 10A9 9 0 1 0 18 18.4"/></symbol>
+  <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 7 4 12l5 5"/><path d="M4 12h10a6 6 0 0 1 0 12h-2" transform="translate(0 -4)"/></symbol>
+  <symbol id="i-redo" viewBox="0 0 24 24"><path d="m15 7 5 5-5 5"/><path d="M20 12H10a6 6 0 0 0 0 12h2" transform="translate(0 -4)"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7"/><path d="M12 17h.01"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/></symbol>
+  <symbol id="i-coffee" viewBox="0 0 24 24"><path d="M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M17 10h1.5a2.5 2.5 0 0 1 0 5H17"/><path d="M8 2v3M12 2v3"/></symbol>
+  <symbol id="i-cols" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/></symbol>
+  <symbol id="i-rows" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 12h18"/></symbol>
+  <symbol id="i-save" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+</svg>
+
+<header id="topbar">
+  <div class="brand">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M7 9 25 5 27 26 4 22Z" fill="none" stroke="var(--accent)" stroke-width="2.4" stroke-linejoin="round"/><g fill="#ffe600" stroke="#000" stroke-width=".8"><circle cx="7" cy="9" r="2.6"/><circle cx="25" cy="5" r="2.6"/><circle cx="27" cy="26" r="2.6"/><circle cx="4" cy="22" r="2.6"/></g></svg>
+    <span>RectiQuadCrop</span><small id="appVer"></small>
+  </div>
+  <button class="btn primary" id="btnOpen" title="Open an image from your computer (Ctrl+O). You can also drop a file on the window or paste from the clipboard."><svg class="ico"><use href="#i-open"/></svg>Open image…</button>
+  <span class="sep"></span>
+  <button class="btn" id="btnUndo" title="Undo last point change (Ctrl+Z)"><svg class="ico"><use href="#i-undo"/></svg>Undo</button>
+  <button class="btn" id="btnRedo" title="Redo (Ctrl+Y)"><svg class="ico"><use href="#i-redo"/></svg>Redo</button>
+  <button class="btn" id="btnResetPts" title="Remove all points (can be undone)"><svg class="ico"><use href="#i-trash"/></svg>Clear points</button>
+  <button class="btn" id="btnResetAll" title="Reset everything: points, rotation, view and correction settings">Reset all</button>
+  <span class="grow"></span>
+  <button class="btn icon" id="btnLayout" title="Toggle layout: side by side / stacked"><svg class="ico"><use href="#i-cols"/></svg></button>
+  <button class="btn icon" id="btnTheme" title="Toggle dark / light theme"><svg class="ico"><use href="#i-sun"/></svg></button>
+  <button class="btn" id="btnHelp" title="Help (F1)"><svg class="ico"><use href="#i-help"/></svg>Help</button>
+  <button class="btn" id="btnAbout" title="About"><svg class="ico"><use href="#i-info"/></svg>About</button>
+  <a class="btn donate" id="btnDonate" target="_blank" rel="noopener noreferrer" title="Support the development"><svg class="ico"><use href="#i-coffee"/></svg>Buy me a coffee</a>
+</header>
+
+<main id="workspace">
+  <div id="panes">
+    <section class="pane" id="paneSrc">
+      <div class="pane-head">
+        <b>Original</b><span class="meta" id="srcMeta"></span><span class="grow"></span>
+        <span class="meta" id="srcZoom"></span>
+        <button class="btn sm icon" id="btnRotL" title="Rotate 90° counter-clockwise"><svg class="ico"><use href="#i-rotl"/></svg></button>
+        <button class="btn sm icon" id="btnRotR" title="Rotate 90° clockwise"><svg class="ico"><use href="#i-rotr"/></svg></button>
+        <button class="btn sm" id="btnSrcFit" title="Fit to window (F)"><svg class="ico"><use href="#i-fit"/></svg>Fit</button>
+        <button class="btn sm" id="btnSrc100" title="Actual size, 100% (1)">1:1</button>
+        <button class="btn sm icon" id="btnSrcOut" title="Zoom out"><svg class="ico"><use href="#i-minus"/></svg></button>
+        <button class="btn sm icon" id="btnSrcIn" title="Zoom in"><svg class="ico"><use href="#i-plus"/></svg></button>
+      </div>
+      <div class="viewport" id="srcView">
+        <canvas class="main" id="srcCanvas"></canvas>
+        <canvas id="loupe"></canvas>
+        <div class="empty" id="srcEmpty">
+          <div class="dropbox">
+            <h3>Open a photo to start</h3>
+            <p>Drop an image file here, paste one from the clipboard (<kbd>Ctrl</kbd>+<kbd>V</kbd>), or</p>
+            <button class="btn primary" id="btnOpen2"><svg class="ico"><use href="#i-open"/></svg>Open image…</button>
+            <p class="hint">JPG, PNG, WebP, BMP, GIF, AVIF. Everything stays on your computer.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+    <div class="splitter" id="splitter" title="Drag to resize"></div>
+    <section class="pane" id="paneOut">
+      <div class="pane-head">
+        <b>Result preview</b><span class="meta" id="outMeta"></span><span class="grow"></span>
+        <span class="meta" id="outZoom"></span>
+        <button class="btn sm" id="btnOutFit" title="Fit to window"><svg class="ico"><use href="#i-fit"/></svg>Fit</button>
+        <button class="btn sm" id="btnOut100" title="Actual export size, 100%">1:1</button>
+        <button class="btn sm icon" id="btnOutOut" title="Zoom out"><svg class="ico"><use href="#i-minus"/></svg></button>
+        <button class="btn sm icon" id="btnOutIn" title="Zoom in"><svg class="ico"><use href="#i-plus"/></svg></button>
+      </div>
+      <div class="viewport c-grab" id="outView">
+        <canvas class="main" id="outGL"></canvas>
+        <canvas class="main" id="out2D"></canvas>
+        <div class="empty" id="outEmpty">
+          <h3 id="outEmptyTitle">No preview yet</h3>
+          <p id="outEmptyText">Hold <kbd>Ctrl</kbd> and click the four corners of the distorted rectangle in this order: top-left, top-right, bottom-right, bottom-left.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <aside id="sidebar">
+    <div id="sideScroll">
+    <section class="panel" id="panelInfo">
+      <h2>Image</h2>
+      <dl class="kv" id="infoList">
+        <dt>File</dt><dd id="infName">–</dd>
+        <dt>Resolution</dt><dd id="infRes">–</dd>
+        <dt>File size</dt><dd class="pair"><span id="infSize">–</span><span class="k">Taken</span><span id="infDate">–</span></dd>
+        <dt>Camera</dt><dd id="infCam">–</dd>
+        <dt>Exposure</dt><dd id="infExp">–</dd>
+      </dl>
+      <div class="warnbox" id="infWarn"></div>
+    </section>
+
+    <section class="panel" id="panelPts">
+      <h2>Points <span class="note" id="ptCount"></span><span class="grow"></span><label class="chk note" title="When another image of the same size is opened, the points are kept."><input type="checkbox" id="chkKeep">Keep points for the next image</label></h2>
+      <div id="ptTable"></div>
+      <div class="row" style="margin-top:4px">
+        <label class="chk" id="lblMids" title="Adds one extra point on the middle of each edge so that slightly curved edges can be followed."><input type="checkbox" id="chkMids">Edge midpoints (curved edges)</label>
+        <span class="grow"></span>
+        <button class="btn sm" id="btnMidsReset" title="Put the four midpoints back onto the straight edges">Straighten</button>
+      </div>
+      <div class="warnbox" id="ptWarn"></div>
+    </section>
+
+    <section class="panel" id="panelCorr">
+      <h2>Correction</h2>
+      <div class="row"><span class="lbl">Aspect W:H</span>
+        <input type="number" class="w76" id="inAspect" min="0.05" max="20" step="0.01" title="Width / height of the corrected rectangle">
+        <button class="btn sm" id="btnAspAuto" title="Default: mean width/height ratio of the two diagonals of the marked quadrilateral">Auto</button>
+        <button class="btn sm" id="btnAspEst" title="Estimate the real proportions of the rectangle from the perspective (works best when the photo is not cropped)">Estimate</button>
+        <select class="fill" id="selAspect" title="Common proportions">
+          <option value="">Preset…</option>
+          <option value="1">1 : 1</option>
+          <option value="1.3333333">4 : 3</option>
+          <option value="1.5">3 : 2</option>
+          <option value="1.6">16 : 10</option>
+          <option value="1.7777778">16 : 9</option>
+          <option value="2">2 : 1</option>
+          <option value="3">3 : 1</option>
+          <option value="1.4142136">A4 landscape</option>
+          <option value="0.7071068">A4 portrait</option>
+          <option value="0.75">3 : 4</option>
+          <option value="0.5625">9 : 16</option>
+        </select>
+      </div>
+      <div class="row"><span class="lbl">Outside area</span>
+        <span class="seg" id="segOutside"><button data-v="crop" title="Only the marked rectangle is shown and exported">Crop</button><button data-v="show" title="Also shows and exports the surroundings of the rectangle, as wide as the margin on the right">Show outside</button></span>
+        <span class="grow"></span>
+        <span class="unit">margin</span><input type="number" class="w52" id="inMargin" min="0" max="300" step="1" title="Extra area around the rectangle, in percent of its width and height. It stops where the photo ends."><span class="unit">%</span>
+      </div>
+      <div class="warnbox" id="marginWarn"></div>
+      <div class="row"><span class="lbl">Resampling</span>
+        <select class="fill" id="selInterp" title="Interpolation used for the exported image">
+          <option value="bicubic">Bicubic (sharper)</option>
+          <option value="bilinear">Bilinear (smoother)</option>
+        </select>
+      </div>
+    </section>
+
+    <section class="panel" id="panelExport">
+      <h2>Export</h2>
+      <div class="row"><span class="lbl">Width</span>
+        <input type="number" class="w76" id="inWidth" min="16" max="16384" step="1" title="Width of the corrected rectangle in pixels">
+        <span class="unit">×</span>
+        <input type="number" class="w76" id="inHeight" readonly tabindex="-1" title="Height follows from the width and the aspect ratio">
+        <span class="unit">px</span><span class="grow"></span>
+        <button class="btn sm" id="btnWAuto" title="Default: the wider of the two diagonals of the marked quadrilateral">Auto</button>
+      </div>
+      <div class="row presets" id="wPresets">
+        <button class="btn sm" data-w="640">640</button><button class="btn sm" data-w="1280">1280</button><button class="btn sm" data-w="1920">1920</button><button class="btn sm" data-w="2560">2560</button><button class="btn sm" data-w="3840">3840</button>
+      </div>
+      <div class="row"><span class="lbl">Format</span>
+        <span class="seg" id="segFormat"><button data-v="jpg">JPG</button><button data-v="png">PNG</button><button data-v="both" title="Save the corrected image in both formats">Both</button></span>
+        <span class="grow"></span>
+        <span class="unit" id="lblQ">quality</span><input type="number" class="w60" id="inQuality" min="30" max="100" step="1" title="JPG quality (30–100)">
+      </div>
+      <label class="chk" id="lblExif" title="Copies date, camera and exposure data into the JPG. GPS position and thumbnails are never copied."><input type="checkbox" id="chkExif">Keep basic EXIF in JPG (date, camera – no GPS)</label>
+      <label class="chk"><input type="checkbox" id="chkSaveRect">Corrected image <span class="hint" id="nmRect"></span></label>
+      <div class="row tight">
+        <label class="chk" title="One image with the original (marked points) on top, the corrected image below, and all settings"><input type="checkbox" id="chkSaveCmp">Comparison sheet <span class="hint" id="nmCmp"></span></label>
+        <span class="grow"></span>
+        <label class="chk" title="The same comparison sheet as a one-page PDF"><input type="checkbox" id="chkSaveCmpPdf">as PDF <span class="hint" id="nmPdf"></span></label>
+      </div>
+      <div class="row"><span class="lbl">File name</span><input type="text" class="fill" id="inBase" spellcheck="false" title="Base name of the saved files"></div>
+    </section>
+    </div>
+    <div id="exportBar">
+      <div class="row">
+        <div class="hint" id="outTotal">&nbsp;</div>
+        <button class="btn primary fill" id="btnExport"><svg class="ico"><use href="#i-save"/></svg>Export</button>
+      </div>
+      <div id="exportBusy"><progress id="exportProg" max="1" value="0"></progress><button class="btn sm" id="btnCancel">Cancel</button></div>
+    </div>
+  </aside>
+</main>
+
+<footer id="statusbar">
+  <span class="msg" id="stMsg">Open an image to start.</span>
+  <span class="grow"></span>
+  <span><kbd>Ctrl</kbd>+click place corner</span>
+  <span><kbd>Shift</kbd>+drag move point</span>
+  <span>drag pan · wheel zoom</span>
+  <span class="mono" id="stPos"></span>
+</footer>
+
+<input type="file" id="fileInput" accept="image/*" hidden>
+
+<!-- ======================= Welcome (shown at start) ======================= -->
+<dialog id="dlgWelcome" aria-labelledby="welTitle">
+  <div class="dlg-head"><h2 id="welTitle">Welcome to RectiQuadCrop</h2><button class="btn sm icon" data-close title="Close"><svg class="ico"><use href="#i-x"/></svg></button></div>
+  <div class="dlg-body">
+    <ol class="steps">
+      <li><div><b>Open a photo</b><span>Use the button, drag &amp; drop, or paste.</span></div></li>
+      <li><div><b>Mark the four corners</b><span>Hold <kbd>Ctrl</kbd> and click: top-left, top-right, bottom-right, bottom-left.</span></div></li>
+      <li><div><b>Press Export</b><span>The straightened image is saved to your computer.</span></div></li>
+    </ol>
+    <p class="more">Need more, such as curved edges (8 points), exact proportions or a comparison sheet? Please read the <b>Help</b>.</p>
+  </div>
+  <div class="dlg-foot">
+    <label class="chk"><input type="checkbox" id="chkNoWelcome">Don't show this again</label><span class="grow"></span>
+    <button class="btn" id="btnWelHelp"><svg class="ico"><use href="#i-help"/></svg>Open Help</button>
+    <button class="btn primary" data-close autofocus>Get started</button>
+  </div>
+</dialog>
+
+<!-- ======================= Help ======================= -->
+<dialog id="dlgHelp">
+  <div class="dlg-head"><h2>RectiQuadCrop – Help</h2><button class="btn sm icon" data-close title="Close"><svg class="ico"><use href="#i-x"/></svg></button></div>
+  <div class="dlg-body">
+    <div class="toc">
+      <a href="#h-quick">Quick start</a><a href="#h-keys">Mouse &amp; keyboard</a><a href="#h-points">Corner points</a><a href="#h-mids">Edge midpoints</a>
+      <a href="#h-aspect">Aspect ratio</a><a href="#h-outside">Outside area</a><a href="#h-export">Export</a><a href="#h-large">Large images</a>
+      <a href="#h-limits">Limitations</a><a href="#h-start">Start window</a><a href="#h-privacy">Privacy</a>
+    </div>
+
+    <h3 id="h-quick">Quick start</h3>
+    <ol>
+      <li><b>Open</b> a photo (button, drag &amp; drop, or paste). If it lies on its side, rotate it with the two rotate buttons above the image <i>before</i> placing points.</li>
+      <li>Zoom in with the mouse wheel and <b>hold <kbd>Ctrl</kbd> and click</b> the four corners of the distorted rectangle in this order: <b>top-left, top-right, bottom-right, bottom-left</b>.</li>
+      <li>Fine-tune: hold <kbd>Shift</kbd> and drag a point, use the arrow keys, or type the coordinates in the <i>Points</i> panel.</li>
+      <li>If the edges of the object are slightly bent in the photo, switch on <b>Edge midpoints</b> and pull each midpoint onto the curved edge.</li>
+      <li>Check the <b>aspect ratio</b> and the live preview on the right.</li>
+      <li>Choose size and format, then press <b>Export</b>. The original stays loaded, so you can adjust and export again or open the next image.</li>
+    </ol>
+    <figure class="shot"><img src="{{img:overview.webp}}" alt="The RectiQuadCrop window with a marked chalkboard photo and its corrected version" title="Click to enlarge"><figcaption>The board is marked in the original, and the corrected board appears in the preview straight away. Click a picture in this Help to enlarge it.</figcaption></figure>
+    <p class="hint">All photos in this Help are computer-generated sample pictures, made to demonstrate the program.</p>
+
+    <h3 id="h-keys">Mouse &amp; keyboard</h3>
+    <table>
+      <tr><th style="width:36%">Action</th><th>How</th></tr>
+      <tr><td>Move the image (pan)</td><td>Drag with the left (or middle) mouse button</td></tr>
+      <tr><td>Zoom</td><td>Mouse wheel – zooms around the mouse pointer. Buttons: <b>Fit</b>, <b>1:1</b>, −, +. Keys: <kbd>F</kbd> fit, <kbd>1</kbd> 100%.</td></tr>
+      <tr><td>Place the next corner</td><td><kbd>Ctrl</kbd> + left click (<kbd>⌘</kbd> + click on a Mac). The pointer turns into a crosshair and a magnifier appears.</td></tr>
+      <tr><td>Move a point</td><td><kbd>Shift</kbd> + drag the point. Works at any zoom level.</td></tr>
+      <tr><td>Nudge the selected point</td><td>Arrow keys: 1 px · <kbd>Shift</kbd>+arrow: 10 px · <kbd>Alt</kbd>+arrow: 0.1 px. Select a point by clicking its label in the <i>Points</i> panel or by moving it.</td></tr>
+      <tr><td>Edit a coordinate</td><td>Type into the X / Y boxes or use their small up/down arrows (1 px per step).</td></tr>
+      <tr><td>Undo / redo</td><td><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd> (or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd>)</td></tr>
+      <tr><td>Open image</td><td><kbd>Ctrl</kbd>+<kbd>O</kbd>, drag &amp; drop, or <kbd>Ctrl</kbd>+<kbd>V</kbd></td></tr>
+    </table>
+
+    <h3 id="h-points">Corner points</h3>
+    <p>The four corners define the quadrilateral that will become a rectangle. They must be placed clockwise starting at the top-left corner. Each point is drawn as a numbered marker that stays glued to its image position while you zoom and pan; its coordinates (in pixels of the original image, origin at the top-left) are shown next to it and in the <i>Points</i> panel. The points are connected by a two-coloured line with a dark outline so that it is visible on any background.</p>
+    <p><b>Clear points</b> removes all points (this can be undone). <b>Reset all</b> also resets rotation, view and correction settings. Rotating the image after all four corners are set rotates the points with it; with fewer than four points, the points are removed.</p>
+    <figure class="shot"><img src="{{img:corner.webp}}" alt="Placing a corner point with the magnifier" title="Click to enlarge"><figcaption>While <kbd>Ctrl</kbd> is held down, the magnifier shows the exact pixel under the pointer.</figcaption></figure>
+
+    <h3 id="h-mids">Edge midpoints</h3>
+    <p>Phone cameras bend straight lines a little, so the edge of a board can look like a shallow arc. With <b>Edge midpoints</b> switched on, one extra point (cyan diamond) appears on each edge. Drag each one onto the real, curved edge. The drawn curve is exactly the border the correction will use. The four corners still define a true perspective transform; the midpoints add a smooth curvature correction on top of it. With the midpoints left untouched the result is identical to the 4-point correction.</p>
+    <p><b>Where to put them – this matters:</b></p>
+    <ul>
+      <li>Each midpoint starts at the <b>perspective middle</b> of its edge. In a photo taken at an angle this is usually <i>not</i> halfway between the two corners, but nearer to the more distant one. That is correct.</li>
+      <li><b>Straight edge:</b> leave its midpoint where it is.</li>
+      <li><b>Curved edge:</b> drag the midpoint mainly <b>at right angles to the edge</b>, just far enough for the line to follow the curve.</li>
+      <li><b>Do not slide it along the edge</b>, for example to where the middle seems to be. That stretches one half of the corrected image and squeezes the other, even though the drawn line still looks right.</li>
+    </ul>
+    <p><b>Straighten</b> puts the midpoints back onto the straight edges.</p>
+    <figure class="shot"><img src="{{img:midpoint.webp}}" alt="The middle of a curved board edge before and after moving the midpoint" title="Click to enlarge"><figcaption>The middle of the upper board edge, magnified. Left: with the midpoint untouched, the line leaves the curved edge. Right: the midpoint has been dragged at right angles onto the edge.</figcaption></figure>
+
+    <h3 id="h-aspect">Aspect ratio</h3>
+    <p>A photo alone does not always reveal the true proportions of the rectangle, so the width : height ratio is adjustable. <b>Auto</b> (default) uses the mean width/height ratio of the two diagonals of the marked quadrilateral. <b>Estimate</b> computes the real proportions from the perspective itself; this works well for uncropped photos taken at a clear angle and is unreliable for nearly frontal shots. You can also type a value, step it with the arrows, or pick a preset.</p>
+
+    <h3 id="h-outside">Outside area</h3>
+    <ul>
+      <li><b>Crop</b> – only the marked rectangle is shown and exported.</li>
+      <li><b>Show outside</b> – the surroundings of the rectangle are shown and exported too. The <b>margin</b> (default 5%) sets how much is added on each side, in percent of the rectangle's width and height. Only real image content is used: where the photo ends earlier, the margin on that side is shorter, and the panel shows the actual values. Large margins can look strongly distorted.</li>
+    </ul>
+
+    <h3 id="h-export">Export</h3>
+    <p><b>Width</b> is the width of the corrected rectangle in pixels; the height follows from the aspect ratio. <b>Auto</b> uses the wider of the two diagonals of the marked quadrilateral, which roughly keeps the original level of detail. The preset buttons set common widths.</p>
+    <p>Formats: <b>JPG</b> (quality 30–100, default 92), <b>PNG</b> (lossless) or <b>both</b>. Files are named after the original: <code>name_rectified.jpg</code>, <code>name_comparison.jpg</code>, <code>name_comparison.pdf</code>. The <b>comparison sheet</b> shows the original with the marked points, the corrected image and all settings; it can be saved as an image and as a one-page PDF.</p>
+    <p>When you press <b>Export</b>, a window opens where you <b>choose the folder</b> for the files; the browser may ask you to allow saving there. If a file of the same name already exists, you can overwrite it or keep both. Chrome and Edge do not accept some special folders themselves (for example <i>Desktop</i>, <i>Documents</i> or <i>Downloads</i>); choose or create a subfolder there.</p>
+    <p>Firefox and Safari do not offer web pages a folder picker. There the files go to the browser's download folder, and the browser may ask for permission to download multiple files.</p>
+    <figure class="shot"><img src="{{img:sheet.webp}}" alt="A comparison sheet with the original, the corrected image and the settings" title="Click to enlarge"><figcaption>A comparison sheet: original with the marked points, corrected image and all settings.</figcaption></figure>
+
+    <h3 id="h-large">Large images</h3>
+    <p>Before a very large image (more than about 40 megapixels or 80 MB) is decoded you are asked whether to load it at full resolution or as a reduced working copy. Images beyond the safe limits of browsers (about 100 megapixels) are always reduced. With a reduced copy, coordinates and export sizes refer to the working copy. Exports are computed in the background with a progress bar and can be cancelled.</p>
+
+    <h3 id="h-limits">Limitations – what RectiQuadCrop is <i>not</i> optimised for</h3>
+    <ul>
+      <li><b>Touch screens and phones</b> – it is a mouse-and-keyboard desktop tool; there are no touch gestures.</li>
+      <li><b>Browsers</b> – tested in Chrome on Windows. Edge uses the same engine. Firefox and Safari should work but have not been tested. Choosing the target folder works in Chrome and Edge only.</li>
+      <li><b>File types</b> – only formats your browser can decode. HEIC/HEIF, RAW and TIFF usually cannot be opened; convert them to JPG or PNG first. Animated images use the first frame only.</li>
+      <li><b>Colour</b> – everything is processed as 8-bit sRGB. Wide-gamut and 16-bit images are converted; embedded colour profiles are not kept.</li>
+      <li><b>Metadata</b> – exported files do not carry the original metadata, except the optional basic EXIF block in JPG.</li>
+      <li><b>Strong lens distortion</b> – midpoints handle gentle bending of the edges, not fisheye or wide-angle distortion inside the image.</li>
+      <li><b>No automatic detection</b> – corners are always placed by hand, by design.</li>
+      <li><b>Huge outputs</b> – exports are limited to 16384 px per side and about 100 megapixels.</li>
+    </ul>
+
+    <h3 id="h-start">Start window</h3>
+    <p>The short introduction appears each time the page is loaded, until you tick <b>Don't show this again</b>. <button class="btn sm" id="btnShowWelcome">Show it now</button></p>
+
+    <h3 id="h-privacy">Privacy</h3>
+    <p>RectiQuadCrop is a single HTML file. It works offline, makes no network requests and never uploads your images. Only a few preferences (theme, last used settings) are stored in your browser.</p>
+  </div>
+</dialog>
+
+<!-- ======================= About ======================= -->
+<dialog id="dlgAbout">
+  <div class="dlg-head"><h2>About RectiQuadCrop</h2><button class="btn sm icon" data-close title="Close"><svg class="ico"><use href="#i-x"/></svg></button></div>
+  <div class="dlg-body">
+    <p><b>RectiQuadCrop</b> <span id="aboutVer"></span> – manual perspective and curvature correction in a single HTML file.</p>
+    <h3>Author</h3>
+    <p><span id="aboutAuthor"></span> · <a id="aboutRepo" target="_blank" rel="noopener noreferrer">project page</a></p>
+    <h3>Support</h3>
+    <p>RectiQuadCrop is free to use. If it saves you time, you can <a id="aboutDonate" target="_blank" rel="noopener noreferrer">buy me a coffee</a>.</p>
+    <h3>Licence</h3>
+    <p>Copyright © <span id="aboutYear"></span> Attila KOSSA. You may use this file for any purpose and share unmodified copies of it. Modified versions may not be distributed. Provided "as is", without warranty of any kind. See the <code>LICENSE</code> file for the full text.</p>
+    <h3>How it was made</h3>
+    <p>The idea, the concept and the description of all functions are Attila Kossa's own work. The program was then written by the AI models Claude Fable 5.2 and Claude Opus 5.6 (Anthropic) from that description, and refined with Attila's testing and feedback over several iterations.</p>
+    <p class="hint">Built without third-party libraries: image warping, EXIF reading and PDF writing are part of this file.</p>
+  </div>
+</dialog>
+
+<!-- ======================= Generic message / confirm ======================= -->
+<dialog id="dlgMsg">
+  <div class="dlg-head"><h2 id="msgTitle"></h2></div>
+  <div class="dlg-body" id="msgBody"></div>
+  <div class="dlg-foot" id="msgFoot"></div>
+</dialog>
+
+<script id="rq-core">
+/*{{core}}*/
+</script>
+<script id="rq-io">
+/*{{io}}*/
+</script>
+<script>
+/*{{app}}*/
+</script>
+</body>
+</html>

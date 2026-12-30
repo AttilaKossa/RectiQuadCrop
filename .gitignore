@@ -1,0 +1,11 @@
+# Editor and system files
+.vscode/
+.idea/
+.claude/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Files exported with RectiQuadCrop
+*_rectified*
+*_comparison*
